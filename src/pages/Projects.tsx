@@ -1542,7 +1542,6 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
   const [supportOwnerIds, setSupportOwnerIds] = useState<string[]>([]);
   const [supportSkip, setSupportSkip] = useState(false);
   const [completionSupportUntil, setCompletionSupportUntil] = useState('');
-  const [completionHostingUntil, setCompletionHostingUntil] = useState('');
   // 5) Template tabs — 'all' or a specific templateId
   const [activeTemplateTab, setActiveTemplateTab] = useState<string>('all');
   // Assign-all (multi): pick 1..N people, every task gets the full set
@@ -1795,7 +1794,6 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
     updateProject(project.id, {
       status: 'completed' as any,
       supportUntil: completionSupportUntil ? new Date(completionSupportUntil) : undefined,
-      hostingUntil: completionHostingUntil ? new Date(completionHostingUntil) : undefined,
       supportOwnerId: supportOwnerIds[0],
       supportOwnerIds,
     });
@@ -1815,7 +1813,6 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
     const names = supportNames(supportOwnerIds);
     updateProject(project.id, {
       supportUntil: completionSupportUntil ? new Date(completionSupportUntil) : undefined,
-      hostingUntil: completionHostingUntil ? new Date(completionHostingUntil) : undefined,
       supportOwnerId: supportOwnerIds[0],
       supportOwnerIds,
     });
@@ -1833,8 +1830,7 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
     if (!canManage) return;
     if (next === 'completed') {
       // Ask for the project end dates up front so the card can count down.
-      setCompletionSupportUntil(toDateInputValue(project.supportUntil));
-      setCompletionHostingUntil(toDateInputValue(project.hostingUntil));
+      setCompletionSupportUntil(toDateInputValue(project.supportUntil || project.hostingUntil));
       setSupportOwnerIds(getSupportOwnerIds(project));
       setSupportSkip(false);
       setShowSupportModal(true);
@@ -1844,8 +1840,7 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
   };
 
   const openSupportModal = () => {
-    setCompletionSupportUntil(toDateInputValue(project.supportUntil));
-    setCompletionHostingUntil(toDateInputValue(project.hostingUntil));
+    setCompletionSupportUntil(toDateInputValue(project.supportUntil || project.hostingUntil));
     setSupportOwnerIds(getSupportOwnerIds(project));
     setSupportSkip(false);
     setShowSupportModal(true);
@@ -2889,44 +2884,26 @@ const ProjectDetail: React.FC<{ projectId: string; onBack: () => void }> = ({ pr
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-slate-100">Project end date</h3>
                 <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
-                  {project.status === 'completed' ? 'Update the end dates for this project.' : 'When will this project end? These dates count down on its card.'}
+                  {project.status === 'completed' ? 'Update the end date for this project.' : 'When will this project end? This date counts down on its card.'}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                  Support until
-                </label>
-                <input
-                  type="date"
-                  value={completionSupportUntil}
-                  onChange={(e) => setCompletionSupportUntil(e.target.value)}
-                  className={clsx(
-                    'w-full px-3 py-2.5 rounded-xl text-sm border',
-                    'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
-                    'border-gray-200 dark:border-slate-600',
-                    'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
-                  )}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                  Hosting until
-                </label>
-                <input
-                  type="date"
-                  value={completionHostingUntil}
-                  onChange={(e) => setCompletionHostingUntil(e.target.value)}
-                  className={clsx(
-                    'w-full px-3 py-2.5 rounded-xl text-sm border',
-                    'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
-                    'border-gray-200 dark:border-slate-600',
-                    'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
-                  )}
-                />
-              </div>
+            <div className="mb-4">
+              <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                Support &amp; Hosting until
+              </label>
+              <input
+                type="date"
+                value={completionSupportUntil}
+                onChange={(e) => setCompletionSupportUntil(e.target.value)}
+                className={clsx(
+                  'w-full px-3 py-2.5 rounded-xl text-sm border',
+                  'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
+                  'border-gray-200 dark:border-slate-600',
+                  'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
+                )}
+              />
             </div>
 
             <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
@@ -3062,8 +3039,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
   const [projectLeadId, setProjectLeadId] = useState(project.projectLeadId || '');
   const [plannedStart, setPlannedStart] = useState(toDateInputValue(project.plannedStartDate));
   const [plannedCompletion, setPlannedCompletion] = useState(toDateInputValue(project.plannedCompletionDate));
-  const [supportUntil, setSupportUntil] = useState(toDateInputValue(project.supportUntil));
-  const [hostingUntil, setHostingUntil] = useState(toDateInputValue(project.hostingUntil));
+  const [supportUntil, setSupportUntil] = useState(toDateInputValue(project.supportUntil || project.hostingUntil));
   const [supportOwnerIds, setSupportOwnerIds] = useState<string[]>(getSupportOwnerIds(project));
 
   // Prefill the current value/currency via the authorized RPC — never
@@ -3129,7 +3105,6 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
       plannedStartDate: plannedStart ? new Date(plannedStart) : undefined,
       plannedCompletionDate: plannedCompletion ? new Date(plannedCompletion) : undefined,
       supportUntil: supportUntil ? new Date(supportUntil) : undefined,
-      hostingUntil: hostingUntil ? new Date(hostingUntil) : undefined,
       supportOwnerId: supportOwnerIds[0],
       supportOwnerIds,
     });
@@ -3338,41 +3313,23 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
               The one person in charge after delivery. Changing it replaces the previous owner; they get notified.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                Support until
-              </label>
-              <input
-                type="date"
-                value={supportUntil}
-                onChange={(e) => setSupportUntil(e.target.value)}
-                className={clsx(
-                  'w-full px-3 py-2.5 rounded-xl text-sm border',
-                  'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
-                  'border-gray-200 dark:border-slate-600',
-                  'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
-                )}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
-                Hosting until
-              </label>
-              <input
-                type="date"
-                value={hostingUntil}
-                onChange={(e) => setHostingUntil(e.target.value)}
-                className={clsx(
-                  'w-full px-3 py-2.5 rounded-xl text-sm border',
-                  'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
-                  'border-gray-200 dark:border-slate-600',
-                  'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
-                )}
-              />
-            </div>
-            <p className="col-span-2 text-[11px] text-gray-400 dark:text-slate-500">
-              Once this project is Completed, these dates appear on its card counting down in days.
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+              Support &amp; Hosting until
+            </label>
+            <input
+              type="date"
+              value={supportUntil}
+              onChange={(e) => setSupportUntil(e.target.value)}
+              className={clsx(
+                'w-full px-3 py-2.5 rounded-xl text-sm border',
+                'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
+                'border-gray-200 dark:border-slate-600',
+                'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
+              )}
+            />
+            <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">
+              Once this project is Completed, this date appears on its card counting down in days.
             </p>
           </div>
           <div className="flex gap-3 pt-2">
@@ -3894,13 +3851,8 @@ export const Projects: React.FC = () => {
                         </div>
                       )}
                       {project.status === 'completed' && (project.supportUntil || project.hostingUntil) && (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-medium text-teal-700 dark:text-teal-300">
-                          {project.supportUntil && (
-                            <span>Support: {daysLeftLabel(project.supportUntil)}</span>
-                          )}
-                          {project.hostingUntil && (
-                            <span>Hosting: {daysLeftLabel(project.hostingUntil)}</span>
-                          )}
+                        <div className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                          Support &amp; Hosting: {daysLeftLabel(project.supportUntil || project.hostingUntil)}
                         </div>
                       )}
                       {showPM && pm && (
