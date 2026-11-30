@@ -466,9 +466,10 @@ export function getProjectTaskStats(
         (bt) => bt.projectId === project.id && (bt.title || '').trim().toLowerCase() === titleKey,
       );
     }
-    // Review = work done/submitted, so it counts toward completion progress.
-    if (linked?.status === 'completed' || linked?.status === 'review') completed++;
-    else if (linked?.status === 'in-progress') inProgress++;
+    // Review is not completion: work submitted but awaiting sign-off stays
+    // "in progress", so a project never shows 100% while tasks are in review.
+    if (linked?.status === 'completed') completed++;
+    else if (linked?.status === 'in-progress' || linked?.status === 'review') inProgress++;
   }
   const planned = total - completed - inProgress;
   const remaining = planned + inProgress;
