@@ -425,6 +425,10 @@ export interface Project {
   /** Optional planned timeline — used only to compute time-progress (see getProjectTimeProgress). Never persisted as a percentage. */
   plannedStartDate?: Date;
   plannedCompletionDate?: Date;
+  /** Optional Support & Maintenance end date — counts down on Completed project cards. */
+  supportUntil?: Date;
+  /** Optional Hosting end date — counts down on Completed project cards. */
+  hostingUntil?: Date;
 }
 
 // ─── Project planning calculations (foundation for future Value vs Time vs
@@ -564,6 +568,8 @@ interface ProjectStore {
     projectLeadId?: string;
     plannedStartDate?: Date;
     plannedCompletionDate?: Date;
+    supportUntil?: Date;
+    hostingUntil?: Date;
     supportOwnerId?: string;
     supportOwnerIds?: string[];
   }) => string; // returns project id
@@ -752,6 +758,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       projectLeadId: data.projectLeadId || undefined,
       plannedStartDate: data.plannedStartDate || undefined,
       plannedCompletionDate: data.plannedCompletionDate || undefined,
+      supportUntil: data.supportUntil || undefined,
+      hostingUntil: data.hostingUntil || undefined,
       supportOwnerId: data.supportOwnerId || undefined,
       // Single support owner (spec): first id wins, the array holds at most one.
       supportOwnerIds: (data.supportOwnerIds?.[0] || data.supportOwnerId) ? [(data.supportOwnerIds?.[0] || data.supportOwnerId)!] : undefined,
@@ -789,6 +797,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         project_lead_id: project.projectLeadId || null,
         planned_start_date: project.plannedStartDate ? project.plannedStartDate.toISOString().slice(0, 10) : null,
         planned_completion_date: project.plannedCompletionDate ? project.plannedCompletionDate.toISOString().slice(0, 10) : null,
+        support_until: project.supportUntil ? new Date(project.supportUntil).toISOString() : null,
+        hosting_until: project.hostingUntil ? new Date(project.hostingUntil).toISOString() : null,
         support_owner_id: project.supportOwnerId || null,
         support_owner_ids: project.supportOwnerIds && project.supportOwnerIds.length > 0 ? project.supportOwnerIds : null,
       },
@@ -836,6 +846,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (updates.projectLeadId !== undefined) payload.project_lead_id = updates.projectLeadId || null;
     if (updates.plannedStartDate !== undefined) payload.planned_start_date = updates.plannedStartDate ? new Date(updates.plannedStartDate).toISOString().slice(0, 10) : null;
     if (updates.plannedCompletionDate !== undefined) payload.planned_completion_date = updates.plannedCompletionDate ? new Date(updates.plannedCompletionDate).toISOString().slice(0, 10) : null;
+    if (updates.supportUntil !== undefined) payload.support_until = updates.supportUntil ? new Date(updates.supportUntil).toISOString() : null;
+    if (updates.hostingUntil !== undefined) payload.hosting_until = updates.hostingUntil ? new Date(updates.hostingUntil).toISOString() : null;
     if (Object.keys(payload).length > 0) {
       payload.updated_at = new Date().toISOString();
       projectDb.update(id, payload, isMockMode());
@@ -1244,6 +1256,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       projectLeadId: r.project_lead_id || undefined,
       plannedStartDate: r.planned_start_date ? new Date(r.planned_start_date) : undefined,
       plannedCompletionDate: r.planned_completion_date ? new Date(r.planned_completion_date) : undefined,
+      supportUntil: r.support_until ? new Date(r.support_until) : undefined,
+      hostingUntil: r.hosting_until ? new Date(r.hosting_until) : undefined,
       supportOwnerId: r.support_owner_id || undefined,
       supportOwnerIds: getSupportOwnerIds({
         supportOwnerId: r.support_owner_id || undefined,

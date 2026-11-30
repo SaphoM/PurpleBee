@@ -257,6 +257,15 @@ const toDateInputValue = (d?: Date | null) => {
   return dt.toISOString().slice(0, 10);
 };
 
+/** Days remaining until a support/hosting end date — counts down each day. */
+const daysLeftLabel = (d?: Date) => {
+  if (!d) return null;
+  const dt = new Date(d);
+  if (isNaN(dt.getTime())) return null;
+  const days = Math.ceil((dt.getTime() - Date.now()) / 86400000);
+  return days > 0 ? `${days} days left` : days === 0 ? 'Due today' : 'Expired';
+};
+
 interface ProjectValueSectionProps {
   amount: string;
   onAmountChange: (v: string) => void;
@@ -2972,6 +2981,7 @@ interface EditProjectModalProps {
     attachments?: Attachment[]; links?: TaskLink[];
     valueVisibility?: Project['valueVisibility']; valueVisibleUserIds?: string[]; cardDisplay?: Project['cardDisplay'];
     projectType?: Project['projectType']; projectLeadId?: string; plannedStartDate?: Date; plannedCompletionDate?: Date;
+    supportUntil?: Date; hostingUntil?: Date;
     supportOwnerId?: string; supportOwnerIds?: string[];
   };
   onClose: () => void;
@@ -2979,6 +2989,7 @@ interface EditProjectModalProps {
     name: string; description: string; status: string; icon: string; attachments?: Attachment[]; links?: TaskLink[];
     value?: number; currency?: string; valueVisibility?: Project['valueVisibility']; valueVisibleUserIds?: string[]; cardDisplay?: Project['cardDisplay'];
     projectType?: Project['projectType']; projectLeadId?: string; plannedStartDate?: Date; plannedCompletionDate?: Date;
+    supportUntil?: Date; hostingUntil?: Date;
     supportOwnerId?: string; supportOwnerIds?: string[];
   }) => void;
 }
@@ -3008,6 +3019,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
   const [projectLeadId, setProjectLeadId] = useState(project.projectLeadId || '');
   const [plannedStart, setPlannedStart] = useState(toDateInputValue(project.plannedStartDate));
   const [plannedCompletion, setPlannedCompletion] = useState(toDateInputValue(project.plannedCompletionDate));
+  const [supportUntil, setSupportUntil] = useState(toDateInputValue(project.supportUntil));
+  const [hostingUntil, setHostingUntil] = useState(toDateInputValue(project.hostingUntil));
   const [supportOwnerIds, setSupportOwnerIds] = useState<string[]>(getSupportOwnerIds(project));
 
   // Prefill the current value/currency via the authorized RPC — never
@@ -3072,6 +3085,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
       projectLeadId,
       plannedStartDate: plannedStart ? new Date(plannedStart) : undefined,
       plannedCompletionDate: plannedCompletion ? new Date(plannedCompletion) : undefined,
+      supportUntil: supportUntil ? new Date(supportUntil) : undefined,
+      hostingUntil: hostingUntil ? new Date(hostingUntil) : undefined,
       supportOwnerId: supportOwnerIds[0],
       supportOwnerIds,
     });
@@ -3278,6 +3293,43 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({ project, onClose, o
             </select>
             <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">
               The one person in charge after delivery. Changing it replaces the previous owner; they get notified.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                Support until
+              </label>
+              <input
+                type="date"
+                value={supportUntil}
+                onChange={(e) => setSupportUntil(e.target.value)}
+                className={clsx(
+                  'w-full px-3 py-2.5 rounded-xl text-sm border',
+                  'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
+                  'border-gray-200 dark:border-slate-600',
+                  'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
+                )}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-slate-300 mb-1.5">
+                Hosting until
+              </label>
+              <input
+                type="date"
+                value={hostingUntil}
+                onChange={(e) => setHostingUntil(e.target.value)}
+                className={clsx(
+                  'w-full px-3 py-2.5 rounded-xl text-sm border',
+                  'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100',
+                  'border-gray-200 dark:border-slate-600',
+                  'focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-400'
+                )}
+              />
+            </div>
+            <p className="col-span-2 text-[11px] text-gray-400 dark:text-slate-500">
+              Once this project is Completed, these dates appear on its card counting down in days.
             </p>
           </div>
           <div className="flex gap-3 pt-2">
@@ -3752,7 +3804,8 @@ export const Projects: React.FC = () => {
                   const showPM = cd?.projectManager === true;
                   const showType = cd?.projectType === true;
                   const showDue = cd?.plannedCompletion === true && !!project.plannedCompletionDate;
-                  if (!showValue && !showProgress && !showPM && !showType && !showDue) return null;
+                  const showSupportDates = project.status === 'completed' && !!(project.supportUntil || project.hostingUntil);
+                  if (!showValue && !showProgress && !showPM && !showType && !showDue && !showSupportDates) return null;
                   const pv = projectValues[project.id];
                   const stats = showProgress ? getProjectTaskStats(project, boardTasks) : null;
                   // Prefer the explicitly assigned Project Lead; projects
@@ -3795,6 +3848,16 @@ export const Projects: React.FC = () => {
                           <div className="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">
                             {stats.completed} / {stats.total} Tasks Completed
                           </div>
+                        </div>
+                      )}
+                      {project.status === 'completed' && (project.supportUntil || project.hostingUntil) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                          {project.supportUntil && (
+                            <span>Support: {daysLeftLabel(project.supportUntil)}</span>
+                          )}
+                          {project.hostingUntil && (
+                            <span>Hosting: {daysLeftLabel(project.hostingUntil)}</span>
+                          )}
                         </div>
                       )}
                       {showPM && pm && (
@@ -3961,7 +4024,9 @@ export const Projects: React.FC = () => {
               id: proj.id, name: proj.name, description: proj.description, status: (proj as any).status || 'active', icon: proj.icon, templateId: proj.templateId,
               attachments: proj.attachments, links: proj.links,
               valueVisibility: proj.valueVisibility, valueVisibleUserIds: proj.valueVisibleUserIds, cardDisplay: proj.cardDisplay,
-              projectType: proj.projectType, projectLeadId: proj.projectLeadId, plannedStartDate: proj.plannedStartDate, plannedCompletionDate: proj.plannedCompletionDate, supportOwnerId: proj.supportOwnerId, supportOwnerIds: proj.supportOwnerIds,
+              projectType: proj.projectType, projectLeadId: proj.projectLeadId, plannedStartDate: proj.plannedStartDate, plannedCompletionDate: proj.plannedCompletionDate,
+              supportUntil: proj.supportUntil, hostingUntil: proj.hostingUntil,
+              supportOwnerId: proj.supportOwnerId, supportOwnerIds: proj.supportOwnerIds,
             }}
             onClose={() => setEditProjectId(null)}
             onSave={(id, updates) => updateProject(id, updates as any)}
