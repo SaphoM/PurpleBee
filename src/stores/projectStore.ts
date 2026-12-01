@@ -459,6 +459,7 @@ export function getProjectTaskStats(
   const total = project.tasks.length;
   let completed = 0;
   let inProgress = 0;
+  let hasReview = false;
   for (const t of project.tasks) {
     // Primary: explicit link. Fallback: find a board task in the same project
     // with a matching title so progress reflects completed work even if the
@@ -470,19 +471,24 @@ export function getProjectTaskStats(
         (bt) => bt.projectId === project.id && (bt.title || '').trim().toLowerCase() === titleKey,
       );
     }
-    // Review is not completion: work submitted but awaiting sign-off stays
-    // "in progress", so a project never shows 100% while tasks are in review.
+    // Review is submitted work, so it fills the bar — but it is not final
+    // sign-off (see the 99% cap below), so the project never reads 100%.
     if (linked?.status === 'completed') completed++;
-    else if (linked?.status === 'in-progress' || linked?.status === 'review') inProgress++;
+    else if (linked?.status === 'review') { completed++; hasReview = true; }
+    else if (linked?.status === 'in-progress') inProgress++;
   }
   const planned = total - completed - inProgress;
   const remaining = planned + inProgress;
-  // Completed projects always show 100%.
+  // Completed projects always show 100%. Otherwise, if everything is merely
+  // in review, cap at 99% until the tasks are actually marked Completed.
+  const rawPct = total === 0 ? null : Math.round((completed / total) * 100);
   const completionPct = project.status === 'completed'
     ? 100
-    : total === 0
+    : rawPct === null
       ? null
-      : Math.round((completed / total) * 100);
+      : hasReview && rawPct === 100
+        ? 99
+        : rawPct;
   return {
     total, completed, inProgress, planned, remaining,
     completionPct,
